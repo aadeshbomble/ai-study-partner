@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Study Partner</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f2f5; color: #1a1a2e; min-height: 100vh; }
+        .app { display: flex; height: 100vh; }
+
+        /* Sidebar */
+        .sidebar { width: 300px; background: #1a1a2e; color: #fff; display: flex; flex-direction: column; padding: 20px; }
+        .sidebar h1 { font-size: 1.3rem; margin-bottom: 20px; }
+        .sidebar h1 span { color: #6c63ff; }
+        .sidebar .user-info { font-size: 0.8rem; color: #888; margin-bottom: 15px; }
+        .sidebar .add-btn { background: #6c63ff; color: #fff; border: none; padding: 10px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; margin-bottom: 15px; }
+        .sidebar .add-btn:hover { background: #5a52d5; }
+        .subject-list { flex: 1; overflow-y: auto; }
+        .subject-item { padding: 12px; background: rgba(255,255,255,0.05); border-radius: 8px; margin-bottom: 8px; cursor: pointer; transition: 0.2s; }
+        .subject-item:hover { background: rgba(255,255,255,0.1); }
+        .subject-item.active { background: #6c63ff; }
+        .subject-item .name { font-size: 0.95rem; }
+        .subject-item .meta { font-size: 0.75rem; color: #aaa; margin-top: 4px; }
+        .sidebar .auth-section { margin-top: auto; padding-top: 15px; border-top: 1px solid #333; }
+        .sidebar .auth-section input { width: 100%; padding: 8px; margin-bottom: 8px; border: none; border-radius: 6px; font-size: 0.85rem; }
+        .sidebar .auth-section .btn-group { display: flex; gap: 8px; }
+        .sidebar .auth-section button { flex: 1; padding: 8px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+        .btn-login { background: #6c63ff; color: #fff; }
+        .btn-register { background: #333; color: #fff; }
+        .btn-logout { background: #e74c3c; color: #fff; width: 100%; padding: 8px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+
+        /* Main */
+        .main { flex: 1; display: flex; flex-direction: column; }
+        .main-header { padding: 20px 30px; background: #fff; border-bottom: 1px solid #e0e0e0; display: flex; justify-content: space-between; align-items: center; }
+        .main-header h2 { font-size: 1.2rem; }
+        .main-header .actions { display: flex; gap: 10px; }
+        .main-header button { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+        .btn-quiz { background: #6c63ff; color: #fff; }
+        .btn-notes { background: #f0f2f5; color: #333; }
+        .btn-delete { background: #fee2e2; color: #dc2626; }
+
+        .chat-area { flex: 1; overflow-y: auto; padding: 20px 30px; display: flex; flex-direction: column; gap: 15px; }
+        .message { max-width: 75%; padding: 12px 16px; border-radius: 12px; font-size: 0.92rem; line-height: 1.6; }
+        .message.user { background: #6c63ff; color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+        .message.ai { background: #fff; color: #1a1a2e; align-self: flex-start; border-bottom-left-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .message.ai code { background: #f0f2f5; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
+
+        .input-area { padding: 15px 30px; background: #fff; border-top: 1px solid #e0e0e0; display: flex; gap: 10px; }
+        .input-area input { flex: 1; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.9rem; outline: none; }
+        .input-area input:focus { border-color: #6c63ff; }
+        .input-area button { padding: 12px 24px; background: #6c63ff; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-size: 0.9rem; }
+        .input-area button:hover { background: #5a52d5; }
+        .input-area button:disabled { background: #aaa; cursor: not-allowed; }
+
+        /* Modal */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 100; }
+        .modal-overlay.show { display: flex; }
+        .modal { background: #fff; border-radius: 12px; padding: 25px; width: 90%; max-width: 500px; max-height: 80vh; overflow-y: auto; }
+        .modal h3 { margin-bottom: 15px; }
+        .modal input, .modal textarea { width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.9rem; outline: none; }
+        .modal textarea { min-height: 100px; resize: vertical; }
+        .modal .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+        .modal .modal-actions button { padding: 8px 20px; border: none; border-radius: 6px; cursor: pointer; }
+        .modal .modal-actions .btn-cancel { background: #f0f2f5; color: #333; }
+        .modal .modal-actions .btn-save { background: #6c63ff; color: #fff; }
+
+        /* Quiz */
+        .quiz-question { background: #fff; padding: 20px; border-radius: 12px; margin-bottom: 15px; }
+        .quiz-question h4 { margin-bottom: 12px; font-size: 1rem; }
+        .quiz-option { display: block; padding: 10px 15px; border: 2px solid #e0e0e0; border-radius: 8px; margin-bottom: 8px; cursor: pointer; transition: 0.2s; }
+        .quiz-option:hover { border-color: #6c63ff; }
+        .quiz-option.selected { border-color: #6c63ff; background: #eef2ff; }
+        .quiz-option.correct { border-color: #22c55e; background: #f0fdf4; }
+        .quiz-option.wrong { border-color: #ef4444; background: #fef2f2; }
+        .quiz-result { text-align: center; padding: 20px; }
+        .quiz-result h3 { font-size: 1.5rem; }
+        .quiz-result .score { font-size: 3rem; font-weight: 700; color: #6c63ff; }
+        .quiz-result .btn-retry { margin-top: 15px; padding: 10px 24px; background: #6c63ff; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .stat-card { background: #fff; padding: 15px; border-radius: 10px; text-align: center; }
+        .stat-card .num { font-size: 1.8rem; font-weight: 700; color: #6c63ff; }
+        .stat-card .label { font-size: 0.8rem; color: #888; }
+        .empty-state { text-align: center; color: #888; padding: 40px; }
+        .empty-state h3 { margin-bottom: 10px; color: #333; }
+        .loading { text-align: center; padding: 20px; color: #888; }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <div class="sidebar" id="sidebar">
+            <h1>📚 <span>Study</span>Partner</h1>
+            <div class="user-info" id="userInfo"></div>
+            <button class="add-btn" id="addSubjectBtn">+ New Subject</button>
+            <div class="subject-list" id="subjectList">
+                <div class="empty-state">Create a subject to start studying</div>
+            </div>
+            <div class="auth-section" id="authSection">
+                <input type="text" id="authUsername" placeholder="Username">
+                <input type="password" id="authPassword" placeholder="Password">
+                <div class="btn-group">
+                    <button class="btn-login" id="loginBtn">Login</button>
+                    <button class="btn-register" id="registerBtn">Register</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="main" id="mainArea">
+            <div class="main-header">
+                <h2 id="subjectTitle">Select a subject to begin</h2>
+                <div class="actions" id="subjectActions" style="display:none">
+                    <button class="btn-notes" id="editNotesBtn">📝 Notes</button>
+                    <button class="btn-quiz" id="quizBtn">🎯 Quiz</button>
+                    <button class="btn-delete" id="deleteBtn">🗑 Delete</button>
+                </div>
+            </div>
+            <div class="chat-area" id="chatArea">
+                <div class="empty-state">
+                    <h3>👋 Welcome to AI Study Partner</h3>
+                    <p>Create a subject, add your notes, and start learning with AI.</p>
+                </div>
+            </div>
+            <div class="input-area" id="inputArea" style="display:none">
+                <input type="text" id="messageInput" placeholder="Ask a question..." autocomplete="off">
+                <button id="sendBtn">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- New Subject Modal -->
+    <div class="modal-overlay" id="subjectModal">
+        <div class="modal">
+            <h3>New Subject</h3>
+            <input type="text" id="subjectName" placeholder="Subject name (e.g., Machine Learning)">
+            <textarea id="subjectNotes" placeholder="Paste your study notes here (optional)"></textarea>
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeModal('subjectModal')">Cancel</button>
+                <button class="btn-save" id="saveSubjectBtn">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notes Modal -->
+    <div class="modal-overlay" id="notesModal">
+        <div class="modal">
+            <h3>Edit Study Notes</h3>
+            <textarea id="notesText" placeholder="Paste your notes here..." style="min-height:200px"></textarea>
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeModal('notesModal')">Cancel</button>
+                <button class="btn-save" id="saveNotesBtn">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Modal -->
+    <div class="modal-overlay" id="quizModal">
+        <div class="modal" id="quizContent">
+            <h3>🎯 Quiz</h3>
+            <div id="quizArea"></div>
+        </div>
+    </div>
+
+    <script>
+        let state = {
+            user: null,
+            subjects: [],
+            activeSubject: null,
+            chatHistory: [],
+            awaitingResponse: false
+        };
+
+        async function handleLogin() {
+            const username = document.getElementById("authUsername").value;
+            const password = document.getElementById("authPassword").value;
+            if (!username || !password) return;
+            const res = await fetch("/api/login", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({username, password})
+            });
+            const data = await res.json();
+            if (data.success) {
+                state.user = username;
+                document.getElementById("authUsername").value = "";
+                document.getElementById("authPassword").value = "";
+                loadSubjects();
+            } else {
+                alert(data.error);
+            }
+        }
+
+        async function handleRegister() {
+            const username = document.getElementById("authUsername").value;
+            const password = document.getElementById("authPassword").value;
+            if (!username || !password) return;
+            const res = await fetch("/api/register", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({username, password})
+            });
+            const data = await res.json();
+            if (data.success) {
+                alert("Registered! Login now.");
+            } else {
+                alert(data.error);
+            }
+        }
+
+        // Subjects
+        async function loadSubjects() {
+            const res = await fetch("/api/subjects");
+            state.subjects = await res.json();
+            renderSubjects();
+            renderUI();
+        }
+
+        function renderSubjects() {
+            const list = document.getElementById("subjectList");
+            if (state.subjects.length === 0) {
+                list.innerHTML = '<div class="empty-state">Create a subject to start studying</div>';
+                return;
+            }
+            list.innerHTML = state.subjects.map(s => `
+                <div class="subject-item ${state.activeSubject && state.activeSubject.id === s.id ? 'active' : ''}"
+                     onclick="selectSubject(${s.id})">
+                    <div class="name">${s.name}</div>
+                    <div class="meta">${s.created_at || ''}</div>
+                </div>
+            `).join("");
+        }
+
+        function selectSubject(id) {
+            const subject = state.subjects.find(s => s.id === id);
+            if (!subject) return;
+            state.activeSubject = subject;
+            state.chatHistory = [];
+            renderSubjects();
+            document.getElementById("subjectTitle").textContent = subject.name;
+            document.getElementById("subjectActions").style.display = "block";
+            document.getElementById("inputArea").style.display = "flex";
+            loadChat(id);
+        }
+
+        async function loadChat(subjectId) {
+            const res = await fetch(`/api/chat/${subjectId}`);
+            const messages = await res.json();
+            state.chatHistory = messages;
+            renderChat();
+        }
+
+        function renderChat() {
+            const area = document.getElementById("chatArea");
+            if (state.chatHistory.length === 0) {
+                area.innerHTML = `<div class="empty-state"><h3>💬 Start learning</h3><p>Ask a question about ${state.activeSubject?.name || 'your subject'}</p></div>`;
+                return;
+            }
+            area.innerHTML = state.chatHistory.map(m => `
+                <div class="message ${m.role === 'user' ? 'user' : 'ai'}">
+                    ${m.role === 'user' ? '🧑‍🎓 ' : '🤖 '}
+                    ${m.message}
+                </div>
+            `).join("");
+            area.scrollTop = area.scrollHeight;
+        }
+
+        // Chat
+        document.getElementById("sendBtn").onclick = sendMessage;
+        document.getElementById("messageInput").onkeypress = (e) => {
+            if (e.key === "Enter") sendMessage();
+        };
+
+        async function sendMessage() {
+            const input = document.getElementById("messageInput");
+            const msg = input.value.trim();
+            if (!msg || !state.activeSubject || state.awaitingResponse) return;
+
+            state.awaitingResponse = true;
+            input.value = "";
+            document.getElementById("sendBtn").disabled = true;
+
+            // Add user message locally
+            state.chatHistory.push({role: "user", message: msg});
+            renderChat();
+
+            // Add loading indicator
+            const area = document.getElementById("chatArea");
+            area.innerHTML += `<div class="message ai">🤖 Thinking...</div>`;
+            area.scrollTop = area.scrollHeight;
+
+            const res = await fetch(`/api/chat/${state.activeSubject.id}`, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({message: msg})
+            });
+            const data = await res.json();
+
+            // Remove loading and add response
+            state.chatHistory.push({role: "model", message: data.response});
+            renderChat();
+
+            state.awaitingResponse = false;
+            document.getElementById("sendBtn").disabled = false;
+            input.focus();
+        }
+
+        // Add Subject
+        document.getElementById("addSubjectBtn").onclick = () => {
+            if (!state.user) { alert("Login first!"); return; }
+            document.getElementById("subjectName").value = "";
+            document.getElementById("subjectNotes").value = "";
+            openModal("subjectModal");
+        };
+
+        document.getElementById("saveSubjectBtn").onclick = async () => {
+            const name = document.getElementById("subjectName").value.trim();
+            const notes = document.getElementById("subjectNotes").value.trim();
+            if (!name) return;
+
+            const res = await fetch("/api/subjects", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({name, notes})
+            });
+            const data = await res.json();
+            closeModal("subjectModal");
+            loadSubjects();
+            selectSubject(data.id);
+        };
+
+        // Delete Subject
+        document.getElementById("deleteBtn").onclick = async () => {
+            if (!state.activeSubject || !confirm("Delete this subject and all data?")) return;
+            await fetch(`/api/subjects/${state.activeSubject.id}`, {method: "DELETE"});
+            state.activeSubject = null;
+            document.getElementById("subjectTitle").textContent = "Select a subject to begin";
+            document.getElementById("subjectActions").style.display = "none";
+            document.getElementById("inputArea").style.display = "none";
+            document.getElementById("chatArea").innerHTML = '<div class="empty-state"><h3>👋 Welcome to AI Study Partner</h3><p>Create a subject, add your notes, and start learning with AI.</p></div>';
+            loadSubjects();
+        };
+
+        // Notes
+        document.getElementById("editNotesBtn").onclick = () => {
+            if (!state.activeSubject) return;
+            document.getElementById("notesText").value = state.activeSubject.notes || "";
+            openModal("notesModal");
+        };
+
+        document.getElementById("saveNotesBtn").onclick = async () => {
+            const notes = document.getElementById("notesText").value.trim();
+            const res = await fetch(`/api/subjects`, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({name: state.activeSubject.name, notes})
+            });
+            closeModal("notesModal");
+            loadSubjects();
+        };
+
+        // Quiz
+        document.getElementById("quizBtn").onclick = async () => {
+            if (!state.activeSubject) return;
+            openModal("quizModal");
+            document.getElementById("quizArea").innerHTML = '<div class="loading">🎯 Generating quiz...</div>';
+
+            const res = await fetch(`/api/quiz/generate/${state.activeSubject.id}`, {method: "POST"});
+            const data = await res.json();
+
+            if (data.error) {
+                document.getElementById("quizArea").innerHTML = `<div class="empty-state">Error: ${data.error}</div>`;
+                return;
+            }
+
+            renderQuiz(data.questions);
+        };
+
+        function renderQuiz(questions) {
+            let answers = {};
+            let submitted = false;
+
+            const html = questions.map((q, i) => `
+                <div class="quiz-question" id="q${i}">
+                    <h4>${i + 1}. ${q.question}</h4>
+                    ${q.options.map(o => `
+                        <div class="quiz-option" data-q="${i}" data-val="${o}"
+                             onclick="selectQuizOption(this, ${i}, '${o.replace(/'/g, "\\'")}')">
+                            ${o}
+                        </div>
+                    `).join("")}
+                </div>
+            `).join("");
+
+            document.getElementById("quizArea").innerHTML = html + `
+                <button class="btn-quiz" id="submitQuizBtn" style="width:100%;padding:12px">Submit Answers</button>
+            `;
+
+            window.selectQuizOption = (el, qIdx, val) => {
+                if (submitted) return;
+                document.querySelectorAll(`#q${qIdx} .quiz-option`).forEach(o => o.classList.remove("selected"));
+                el.classList.add("selected");
+                answers[qIdx] = val;
+            };
+
+            document.getElementById("submitQuizBtn").onclick = async () => {
+                if (submitted) return;
+                submitted = true;
+
+                const results = questions.map((q, i) => ({
+                    question: q.question,
+                    user_answer: answers[i] || "",
+                    correct_answer: q.answer,
+                    is_correct: answers[i] === q.answer
+                }));
+
+                const res = await fetch(`/api/quiz/submit/${state.activeSubject.id}`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({results})
+                });
+                const data = await res.json();
+
+                // Show correct/wrong
+                questions.forEach((q, i) => {
+                    document.querySelectorAll(`#q${i} .quiz-option`).forEach(o => {
+                        if (o.dataset.val === q.answer) o.classList.add("correct");
+                        else if (o.classList.contains("selected") && o.dataset.val !== q.answer) o.classList.add("wrong");
+                    });
+                });
+
+                document.getElementById("quizArea").innerHTML += `
+                    <div class="quiz-result">
+                        <div class="score">${data.score}/${data.total}</div>
+                        <p>${data.score === data.total ? '🎉 Perfect!' : data.score >= data.total / 2 ? '👍 Good effort!' : '💪 Keep practicing!'}</p>
+                        <button class="btn-retry" onclick="document.getElementById('quizBtn').click()">Try Again</button>
+                    </div>
+                `;
+                document.getElementById("submitQuizBtn").remove();
+            };
+        }
+
+        // UI Helpers
+        function renderUI() {
+            const userInfo = document.getElementById("userInfo");
+            const authSection = document.getElementById("authSection");
+            if (state.user) {
+                userInfo.textContent = `👤 ${state.user}`;
+                authSection.innerHTML = `<button class="btn-logout" onclick="logout()">Logout</button>`;
+            } else {
+                userInfo.textContent = "";
+                authSection.innerHTML = `
+                    <input type="text" id="authUsername" placeholder="Username">
+                    <input type="password" id="authPassword" placeholder="Password">
+                    <div class="btn-group">
+                        <button class="btn-login" id="loginBtn">Login</button>
+                        <button class="btn-register" id="registerBtn">Register</button>
+                    </div>
+                `;
+                document.getElementById("loginBtn").onclick = handleLogin;
+                document.getElementById("registerBtn").onclick = handleRegister;
+            }
+        }
+
+        async function logout() {
+            await fetch("/api/logout");
+            state.user = null;
+            state.activeSubject = null;
+            state.subjects = [];
+            document.getElementById("subjectTitle").textContent = "Select a subject to begin";
+            document.getElementById("subjectActions").style.display = "none";
+            document.getElementById("inputArea").style.display = "none";
+            document.getElementById("chatArea").innerHTML = '<div class="empty-state"><h3>👋 Welcome to AI Study Partner</h3><p>Create a subject, add your notes, and start learning with AI.</p></div>';
+            renderUI();
+            renderSubjects();
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.add("show");
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove("show");
+        }
+
+        // Close modals on overlay click
+        document.querySelectorAll(".modal-overlay").forEach(m => {
+            m.onclick = (e) => { if (e.target === m) m.classList.remove("show"); };
+        });
+
+        // Init
+        renderUI();
+        loadSubjects();
+    </script>
+</body>
+</html>
